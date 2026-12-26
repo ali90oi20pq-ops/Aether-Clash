@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Aether Clash</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#080d1b;color:white;font-family:Arial}
+#hud{position:fixed;top:12px;left:12px;right:12px;z-index:2;pointer-events:none}
+h2{margin:0 0 8px;color:#65dfff;text-shadow:0 0 12px #00aaff}
+.bar{height:12px;background:#333;border:1px solid #aaa;border-radius:10px;overflow:hidden;margin:5px 0 10px}
+.fill{height:100%;width:100%;background:#21dc83}
+#energy{background:#27caff}
+#info{font-size:13px;color:#dcecff}
+#controls{position:fixed;bottom:18px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;z-index:3}
+.group{display:flex;gap:7px;flex-wrap:wrap;max-width:62%}
+button{border:1px solid #75dfff;background:#102a49dd;color:white;border-radius:13px;padding:15px 13px;font-size:14px;font-weight:bold;touch-action:none}
+button:active{background:#0879ad}
+#message{position:fixed;top:42%;width:100%;text-align:center;font-size:22px;color:#fff;text-shadow:0 0 12px #00bfff;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hud">
+<h2>AETHER CLASH</h2>
+<div>PLAYER</div><div class="bar"><div id="hp" class="fill"></div></div>
+<div>ENERGY</div><div class="bar"><div id="en" class="fill" style="background:#27caff"></div></div>
+<div id="info">CHAPTER 1 · THE FIRST CHALLENGE</div>
+</div>
+<div id="message">GET READY!</div>
+<div id="controls">
+<div class="group">
+<button id="left">◀</button><button id="right">▶</button>
+<button id="forward">▲</button><button id="back">▼</button>
+</div>
+<div class="group">
+<button id="fly">FLY</button><button id="hit">HIT</button><button id="blast">BLAST</button>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x091326);
+scene.fog=new THREE.Fog(0x091326,20,65);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,100);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9edcff,0x182033,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(5,12,8);scene.add(sun);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(18,64),new THREE.MeshStandardMaterial({color:0x263c56,roughness:.85}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.08;scene.add(floor);
+const grid=new THREE.GridHelper(36,36,0x36a9d0,0x31506a);grid.position.y=-.05;scene.add(grid);
+function fighter(color){
+ const g=new THREE.Group();
+ const mat=new THREE.MeshStandardMaterial({color,roughness:.45});
+ const dark=new THREE.MeshStandardMaterial({color:0x17263d});
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.48,.62,1.35,12),mat);body.position.y=1.25;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),mat);head.position.y=2.2;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.4,12,8),dark);hair.scale.set(1,.55,1);hair.position.y=2.48;g.add(hair);
+ for(let s of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,.9,8),mat);arm.position.set(s*.65,1.35,0);arm.rotation.z=s*.25;g.add(arm);
+  const leg=new THREE.Mesh(new THREE.CylinderGeometry(.2,.23,.8,8),dark);leg.position.set(s*.25,.4,0);g.add(leg);
+ }
+ scene.add(g);return g;
+}
+const player=fighter(0x21aaff),enemy=fighter(0xe84b62);
+player.position.set(-3,0,2);enemy.position.set(3,0,-2);
+let hp=100,energy=100,flying=false,won=false;
+const keys={};let projectiles=[];
+function projectile(from,to){
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,12),new THREE.MeshBasicMaterial({color:0x45dcff}));
+ orb.position.copy(from);scene.add(orb);
+ const dir=to.clone().sub(from).normalize();
+ projectiles.push({orb,dir,life:90});
+}
+function attack(){
+ if(won)return;
+ const d=player.position.distanceTo(enemy.position);
+ if(d<3.2){enemy.position.add(new THREE.Vector3(0,0,-.5));damageEnemy(12)}
+}
+let enemyHp=100;
+function damageEnemy(n){
+ enemyHp=Math.max(0,enemyHp-n);
+ if(enemyHp<=0){won=true;document.getElementById('message').textContent='CHAPTER COMPLETE!';}
+}
+function blast(){
+ if(energy<20||won)return;
+ energy-=20;
+ const from=player.position.clone();from.y+=1.7;
+ const to=enemy.position.clone();to.y+=1.5;
+ projectile(from,to);
+}
+function hold(id,key){
+ const b=document.getElementById(id);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false));
+}
+hold('left','left');hold('right','right');hold('forward','forward');hold('back','back');
+document.getElementById('fly').onclick=()=>{flying=!flying;document.getElementById('fly').textContent=flying?'LAND':'FLY'};
+document.getElementById('hit').onclick=attack;
+document.getElementById('blast').onclick=blast;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')attack();if(e.key==='f')flying=!flying;if(e.key==='e')blast()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function update(){
+ if(!won){
+  if(keys.left||keys.a)player.position.x-=.12;
+  if(keys.right||keys.d)player.position.x+=.12;
+  if(keys.forward||keys.w)player.position.z-=.12;
+  if(keys.back||keys.s)player.position.z+=.12;
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-15,15);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-15,15);
+  player.position.y=THREE.MathUtils.lerp(player.position.y,flying?2.7:0,.08);
+  energy=Math.min(100,energy+.08);
+  const dir=player.position.clone().sub(enemy.position);dir.y=0;
+  if(dir.length()>1.7){dir.normalize();enemy.position.add(dir.multiplyScalar(.035))}
+  else if(Math.random()<.025)hp=Math.max(0,hp-2);
+  if(hp<=0)document.getElementById('message').textContent='TRY AGAIN';
+ }
+ for(let i=projectiles.length-1;i>=0;i--){
+  const p=projectiles[i];p.orb.position.add(p.dir.clone().multiplyScalar(.38));p.life--;
+  if(p.orb.position.distanceTo(enemy.position.clone().add(new THREE.Vector3(0,1.5,0)))<.9){damageEnemy(18);p.life=0}
+  if(p.life<=0){scene.remove(p.orb);projectiles.splice(i,1)}
+ }
+ document.getElementById('hp').style.width=hp+'%';
+ document.getElementById('en').style.width=energy+'%';
+}
+function animate(){
+ requestAnimationFrame(animate);update();
+ const target=player.position.clone();
+ camera.position.lerp(new THREE.Vector3(player.position.x+7,player.position.y+6,player.position.z+10),.045);
+ camera.lookAt(target.x, target.y+1, target.z);
+ player.lookAt(enemy.position.x,player.position.y,enemy.position.z);
+ enemy.lookAt(player.position.x,enemy.position.y,player.position.z);
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
